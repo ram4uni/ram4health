@@ -1,4 +1,4 @@
-const CACHE_NAME = "ram4health-v6-tracking-below-clock";
+const CACHE_NAME = "ram4health-v7-notification-fix";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -30,6 +30,33 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  const targetUrl =
+    event.notification.data && event.notification.data.url
+      ? event.notification.data.url
+      : "./";
+
+  event.waitUntil(
+    clients.matchAll({
+      type: "window",
+      includeUncontrolled: true
+    }).then((clientList) => {
+      for (const client of clientList) {
+        if ("focus" in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
@@ -44,7 +71,9 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() =>
-          caches.match("./index.html").then((cached) => cached || caches.match("./"))
+          caches.match("./index.html").then(
+            (cached) => cached || caches.match("./")
+          )
         )
     );
     return;
