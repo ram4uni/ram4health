@@ -1,0 +1,6 @@
+ram4health version 1.1.4
+
+Layout update:
+- The tracking-day information has been removed from the logo/title header.
+- It now appears on a separate centred line directly below the digital clock.
+- The 2:00 am reset behaviour remains unchanged.

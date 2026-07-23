@@ -81,7 +81,7 @@
     .app-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;
       gap: 22px;
       padding: 22px 28px;
       border-bottom: 1px solid var(--border);
@@ -190,6 +190,23 @@
       font-size: 0.9rem;
       font-weight: 650;
       white-space: nowrap;
+    }
+
+
+    .tracking-day-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 48px;
+      padding: 8px 18px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, #e8eff5, #dce7ef);
+    }
+
+    .tracking-day-row .tracking-day {
+      max-width: 100%;
+      white-space: normal;
+      line-height: 1.35;
     }
 
     .tracking-day {
@@ -783,6 +800,17 @@
         white-space: normal;
       }
 
+
+      .tracking-day-row {
+        min-height: 44px;
+        padding: 7px 12px;
+      }
+
+      .tracking-day-row .tracking-day {
+        width: 100%;
+        text-align: center;
+      }
+
       .app-shell {
         width: 100%;
         margin: 0;
@@ -881,9 +909,6 @@
         </div>
       </div>
 
-      <div class="tracking-day" id="trackingDayLabel">
-        Tracking day
-      </div>
     </header>
 
 
@@ -902,6 +927,12 @@
       </div>
     </section>
 
+
+    <section class="tracking-day-row" aria-label="Tracking day information">
+      <div class="tracking-day" id="trackingDayLabel">
+        Tracking day
+      </div>
+    </section>
 
     <nav class="tabs" aria-label="Main application tabs">
       <button class="tab-button active" type="button" data-tab="medicine">

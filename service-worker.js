@@ -1,4 +1,4 @@
-const CACHE_NAME = "ram4health-v5-repaired-2am-reset";
+const CACHE_NAME = "ram4health-v6-tracking-below-clock";
 const APP_FILES = [
   "./",
   "./index.html",
