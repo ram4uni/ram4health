@@ -1,0 +1,13 @@
+ram4health version 1.1.3
+
+Repaired the blank page and verified the 2:00 am reset.
+
+Tracking-day boundary:
+- 23 July 23:59 -> 23 July tracking day
+- 24 July 01:59 -> 23 July tracking day
+- 24 July 02:00 -> 24 July tracking day
+
+At 2:00 am:
+- All medicine dose checkboxes appear unchecked.
+- Medicine names, dose periods and times remain saved.
+- The reset is rechecked when the app is reopened or brought into focus.

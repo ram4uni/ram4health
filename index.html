@@ -1024,7 +1024,7 @@
         <section class="panel-card">
           <h3>Today’s medicines</h3>
           <p class="helper">
-            Checkboxes reset automatically at 2:00 am. Medicine schedules remain saved.
+            Checkboxes reset automatically at 2:00 am on the next calendar day. Medicine schedules remain saved.
           </p>
           <div class="items-list" id="medicineList"></div>
         </section>
@@ -1290,31 +1290,6 @@
     "use strict";
 
 
-    function updateDigitalClock() {
-      const now = new Date();
-      const timeElement = document.getElementById("digitalClockTime");
-      const dateElement = document.getElementById("digitalClockDate");
-
-      if (!timeElement || !dateElement) return;
-
-      timeElement.textContent = new Intl.DateTimeFormat("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false
-      }).format(now);
-
-      timeElement.dateTime = now.toISOString();
-
-      dateElement.textContent = new Intl.DateTimeFormat("en-GB", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-      }).format(now);
-    }
-
-
     const STORAGE_KEY = "ram4healthStateV1";
     const LEGACY_MEDICINE_KEYS = ["medicineTimetableV2", "medicineTimetable"];
     const RESET_HOUR = 2;
@@ -1398,6 +1373,14 @@
     }
 
     function trackingDayKey(date = new Date()) {
+      /*
+        The tracking day changes at 2:00 am.
+
+        Example:
+        - 23 July 23:59 belongs to the 23 July tracking day.
+        - 24 July 01:59 still belongs to the 23 July tracking day.
+        - 24 July 02:00 begins the 24 July tracking day.
+      */
       const shifted = new Date(date);
       shifted.setHours(shifted.getHours() - RESET_HOUR);
 
@@ -1406,6 +1389,25 @@
         String(shifted.getMonth() + 1).padStart(2, "0"),
         String(shifted.getDate()).padStart(2, "0")
       ].join("-");
+    }
+
+    function nextTrackingReset(date = new Date()) {
+      const nextReset = new Date(date);
+      nextReset.setHours(RESET_HOUR, 0, 0, 0);
+
+      if (date >= nextReset) {
+        nextReset.setDate(nextReset.getDate() + 1);
+      }
+
+      return nextReset;
+    }
+
+    function formatResetDate(date) {
+      return new Intl.DateTimeFormat("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short"
+      }).format(date);
     }
 
     function formatTrackingDay(key) {
@@ -1819,10 +1821,7 @@
       elements.medicineFormTitle.textContent = "Add medicine";
       elements.medicineSubmitButton.textContent = "Add medicine";
       elements.medicineCancelEdit.hidden = true;
-      updateDigitalClock();
-    window.setInterval(updateDigitalClock, 1000);
-
-    buildMedicineSchedules(1);
+      buildMedicineSchedules(1);
     }
 
     function currentFoodEntries() {
@@ -2132,8 +2131,11 @@
 
     function updateTrackingDayLabel() {
       const key = trackingDayKey();
+      const nextReset = nextTrackingReset();
+
       elements.trackingDayLabel.textContent =
-        `${formatTrackingDay(key)} · resets 02:00`;
+        `${formatTrackingDay(key)} tracking day · next reset ` +
+        `${formatResetDate(nextReset)} at 02:00`;
     }
 
     function updateNotificationStatus() {
@@ -2429,16 +2431,50 @@
       resetAppointmentForm
     );
 
+    let dailyResetTimerId = null;
+
     function checkForNewTrackingDay() {
       const current = trackingDayKey();
 
       if (current !== lastRenderedTrackingDay) {
         lastRenderedTrackingDay = current;
+
+        /*
+          Completed doses are stored with their tracking-day date. Once the
+          tracking day changes, those dates no longer match, so every medicine
+          checkbox renders unchecked. Medicine names and schedules stay saved.
+        */
         resetMedicineForm();
         resetFoodForm();
         fullRender();
-        showToast("A new tracking day has started. Dose checkboxes are unchecked.");
+
+        showToast(
+          "The 2:00 am reset is complete. A new tracking day has started and all medicine checkboxes are unchecked."
+        );
+      } else {
+        updateTrackingDayLabel();
       }
+    }
+
+    function scheduleExactDailyReset() {
+      if (dailyResetTimerId !== null) {
+        window.clearTimeout(dailyResetTimerId);
+      }
+
+      const nextReset = nextTrackingReset();
+      const delay = Math.max(250, nextReset.getTime() - Date.now() + 250);
+
+      dailyResetTimerId = window.setTimeout(() => {
+        checkForNewTrackingDay();
+        renderMedicines();
+        renderIntake();
+        scheduleExactDailyReset();
+      }, delay);
+    }
+
+    function verifyTrackingDayAfterResume() {
+      checkForNewTrackingDay();
+      scheduleExactDailyReset();
     }
 
     buildMedicineSchedules(1);
@@ -2447,6 +2483,14 @@
     switchTab(state.selectedTab);
     fullRender();
     checkMedicineNotifications();
+    scheduleExactDailyReset();
+
+    window.addEventListener("focus", verifyTrackingDayAfterResume);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        verifyTrackingDayAfterResume();
+      }
+    });
 
     window.setInterval(() => {
       checkForNewTrackingDay();
@@ -2464,6 +2508,66 @@
           .catch((error) => console.warn("Service worker registration failed:", error));
       });
     }
+  </script>
+
+
+  <script>
+    (function () {
+      "use strict";
+
+      function twoDigits(value) {
+        return String(value).padStart(2, "0");
+      }
+
+      function updateRam4HealthClock() {
+        var now = new Date();
+        var timeElement = document.getElementById("digitalClockTime");
+        var dateElement = document.getElementById("digitalClockDate");
+
+        if (!timeElement || !dateElement) {
+          return;
+        }
+
+        timeElement.textContent =
+          twoDigits(now.getHours()) + ":" +
+          twoDigits(now.getMinutes()) + ":" +
+          twoDigits(now.getSeconds());
+
+        timeElement.setAttribute("datetime", now.toISOString());
+
+        var weekdays = [
+          "Sunday", "Monday", "Tuesday", "Wednesday",
+          "Thursday", "Friday", "Saturday"
+        ];
+
+        var months = [
+          "January", "February", "March", "April",
+          "May", "June", "July", "August",
+          "September", "October", "November", "December"
+        ];
+
+        dateElement.textContent =
+          weekdays[now.getDay()] + ", " +
+          now.getDate() + " " +
+          months[now.getMonth()] + " " +
+          now.getFullYear();
+      }
+
+      function startRam4HealthClock() {
+        updateRam4HealthClock();
+        window.setInterval(updateRam4HealthClock, 1000);
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener(
+          "DOMContentLoaded",
+          startRam4HealthClock,
+          { once: true }
+        );
+      } else {
+        startRam4HealthClock();
+      }
+    })();
   </script>
 
 </body>
